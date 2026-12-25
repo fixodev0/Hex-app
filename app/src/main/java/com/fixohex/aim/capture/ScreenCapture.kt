@@ -24,47 +24,53 @@ class ScreenCapture(
     private var handler: Handler? = null
 
     fun start() {
-        thread = HandlerThread("CaptureThread").also { it.start() }
-        handler = Handler(thread!!.looper)
+        try {
+            thread = HandlerThread("CaptureThread").also { it.start() }
+            handler = Handler(thread!!.looper)
 
-        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+            imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
 
-        virtualDisplay = projection.createVirtualDisplay(
-            "FixoHexCapture",
-            width, height, dpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            imageReader!!.surface,
-            null, handler
-        )
+            virtualDisplay = projection.createVirtualDisplay(
+                "FixoHexCapture",
+                width, height, dpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                imageReader!!.surface,
+                null, handler
+            )
 
-        imageReader?.setOnImageAvailableListener({ reader ->
-            val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-            try {
-                val plane = image.planes[0]
-                val buffer = plane.buffer
-                val pixelStride = plane.pixelStride
-                val rowStride = plane.rowStride
-                val rowPadding = rowStride - pixelStride * width
+            imageReader?.setOnImageAvailableListener({ reader ->
+                var image: android.media.Image? = null
+                try {
+                    image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+                    val plane = image.planes[0]
+                    val buffer = plane.buffer
+                    val pixelStride = plane.pixelStride
+                    val rowStride = plane.rowStride
+                    val rowPadding = rowStride - pixelStride * width
 
-                val bitmap = Bitmap.createBitmap(
-                    width + rowPadding / pixelStride,
-                    height,
-                    Bitmap.Config.ARGB_8888
-                )
-                bitmap.copyPixelsFromBuffer(buffer)
+                    val bmpWidth = width + rowPadding / pixelStride
+                    val raw = Bitmap.createBitmap(bmpWidth, height, Bitmap.Config.ARGB_8888)
+                    raw.copyPixelsFromBuffer(buffer)
 
-                val cropped = Bitmap.createBitmap(bitmap, 0, 0, width, height)
-                onFrame(cropped)
-            } catch (_: Throwable) {
-            } finally {
-                image.close()
-            }
-        }, handler)
+                    val cropped = Bitmap.createBitmap(raw, 0, 0, width, height)
+                    onFrame(cropped)
+                } catch (t: Throwable) {
+                    // swallow to prevent crash
+                } finally {
+                    try { image?.close() } catch (_: Throwable) {}
+                }
+            }, handler)
+        } catch (t: Throwable) {
+            stop()
+        }
     }
 
     fun stop() {
-        virtualDisplay?.release()
-        imageReader?.close()
-        thread?.quitSafely()
+        try { virtualDisplay?.release() } catch (_: Throwable) {}
+        try { imageReader?.close() } catch (_: Throwable) {}
+        try { thread?.quitSafely() } catch (_: Throwable) {}
+        virtualDisplay = null
+        imageReader = null
+        thread = null
     }
 }
