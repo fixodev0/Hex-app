@@ -1,6 +1,6 @@
 package com.fixohex.aim.optimize
 
-import com.fixohex.aim.shizuku.ShizukuInput
+import com.fixohex.aim.root.RootInput
 
 object GameOptimizer {
 
@@ -12,7 +12,7 @@ object GameOptimizer {
         else
             "settings put global peak_refresh_rate 60.0; " +
             "settings put global min_refresh_rate 60.0"
-        ShizukuInput.exec(cmd)
+        RootInput.exec(cmd)
     }
 
     fun optimize() {
@@ -24,6 +24,6 @@ object GameOptimizer {
             "cmd thermal set 0",
             "am kill-all"
         )
-        cmds.forEach { ShizukuInput.exec(it) }
+        cmds.forEach { RootInput.exec(it) }
     }
 }
