@@ -33,10 +33,6 @@ class OverlayService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         overlayView = buildPanel()
         windowManager.addView(overlayView, buildParams())
-
-        if (!RootManager.isReady()) {
-            Toast.makeText(this, "Root not ready", Toast.LENGTH_SHORT).show()
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -85,29 +81,36 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else
-                WindowManager.LayoutParams.TYPE_PHONE,
+            else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         )
 
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
     private fun buildPanel(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xCC0A0A0F.toInt())
-            setPadding(24, 24, 24, 24)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xCC10101E.toInt())
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), 0x33FF2D6F)
+            }
+            setPadding(dp(18), dp(18), dp(18), dp(18))
         }
 
         val title = TextView(this).apply {
-            text = "FIXOHEX"
+            text = "FIXOHEX CONTROL"
             setTextColor(0xFFFF2D6F.toInt())
-            textSize = 16f
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
 
         val ratioLabel = TextView(this).apply {
             text = "Head Ratio: 65%"
             setTextColor(0xFFFFFFFF.toInt())
-            textSize = 12f
+            textSize = 13f
         }
 
         val ratioSlider = SeekBar(this).apply {
@@ -130,6 +133,12 @@ class OverlayService : Service() {
             setOnCheckedChangeListener { _, checked -> GameOptimizer.unlockFps(checked) }
         }
 
+        val rootInputToggle = Switch(this).apply {
+            text = "Root Input"
+            setTextColor(0xFFFFFFFF.toInt())
+            isChecked = RootManager.isReady()
+        }
+
         val optimizeBtn = Button(this).apply {
             text = "Optimize Game"
             setOnClickListener { GameOptimizer.optimize() }
@@ -144,6 +153,7 @@ class OverlayService : Service() {
         root.addView(ratioLabel)
         root.addView(ratioSlider)
         root.addView(fpsToggle)
+        root.addView(rootInputToggle)
         root.addView(optimizeBtn)
         root.addView(closeBtn)
         return root
