@@ -3,14 +3,12 @@ package com.fixohex.aim.detect
 import android.content.Context
 import android.graphics.Bitmap
 import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.gpu.GpuDelegate
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class Detector(context: Context) {
 
     private val interpreter: Interpreter
-    private val gpuDelegate: GpuDelegate
     private val inputSize = 640
     private val confidenceThreshold = 0.45f
 
@@ -18,9 +16,7 @@ class Detector(context: Context) {
     var screenCenterY = 0f
 
     init {
-        gpuDelegate = GpuDelegate()
         val options = Interpreter.Options().apply {
-            addDelegate(gpuDelegate)
             setNumThreads(4)
         }
         val model = context.assets.open("model.tflite").use { it.readBytes() }
@@ -79,8 +75,7 @@ class Detector(context: Context) {
     }
 
     fun close() {
-        interpreter.close()
-        gpuDelegate.close()
+        try { interpreter.close() } catch (_: Throwable) {}
     }
 
     data class Box(
