@@ -1,7 +1,6 @@
 package com.fixohex.aim.shizuku
 
 import android.content.pm.PackageManager
-import android.os.IBinder
 import rikka.shizuku.Shizuku
 
 object ShizukuManager {
@@ -12,7 +11,7 @@ object ShizukuManager {
     private var permissionGranted = false
     private var uid: Int = -1
 
-    private val binderListener = Shizuku.OnBinderReceivedListener { _: IBinder? ->
+    private val binderListener = Shizuku.OnBinderReceivedListener {
         binderAlive = true
         refreshPermission()
     }
@@ -42,7 +41,10 @@ object ShizukuManager {
     }
 
     fun refreshPermission() {
-        if (!isBinderAlive()) { permissionGranted = false; return }
+        if (!isBinderAlive()) {
+            permissionGranted = false
+            return
+        }
         permissionGranted = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }
 
