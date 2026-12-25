@@ -29,7 +29,6 @@ class OverlayService : Service() {
 
     private val frameCount = AtomicInteger(0)
     private val detectCount = AtomicInteger(0)
-    @Volatile private var lastError: String = ""
     private var debugText: TextView? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -85,15 +84,13 @@ class OverlayService : Service() {
                             detectCount.addAndGet(boxes.size)
                         }
                         aimEngine!!.updateDetections(boxes)
-                        lastError = ""
                     } catch (t: Throwable) {
-                        lastError = t.message ?: "detect err"
+                        // swallow
                     }
                 }
                 capture?.start()
             } catch (t: Throwable) {
                 Toast.makeText(this, "Capture error: ${t.message}", Toast.LENGTH_LONG).show()
-                lastError = t.message ?: "capture err"
             }
         }
         return START_STICKY
@@ -154,12 +151,8 @@ class OverlayService : Service() {
         val handler = Handler(mainLooper)
         val runnable = object : Runnable {
             override fun run() {
-                val err = lastError
-                debugText?.text = if (err.isEmpty()) {
-                    "f:${frameCount.get()} b:${detectCount.get()}"
-                } else {
-                    "f:${frameCount.get()} b:${detectCount.get()} | $err"
-                }
+                val d = detector?.lastDebug ?: ""
+                debugText?.text = "f:${frameCount.get()} b:${detectCount.get()} | $d"
                 handler.postDelayed(this, 500)
             }
         }
