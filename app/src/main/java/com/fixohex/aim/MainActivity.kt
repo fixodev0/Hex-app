@@ -132,7 +132,7 @@ fun FixoApp(
         delay(800)
 
         progress = 1f
-        logs = logs + "> TFLITE-GPU ONLINE"
+        logs = logs + "> TFLITE-CPU ONLINE"
         statusText = "ENGINE READY"
         stage = 1
     }
