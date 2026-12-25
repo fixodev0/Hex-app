@@ -1,6 +1,9 @@
 package com.fixohex.aim
 
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -17,15 +20,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fixohex.aim.overlay.OverlayService
-import com.fixohex.aim.shizuku.ShizukuManager
+import com.fixohex.aim.root.RootManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
+    private val REQ_CAPTURE = 2002
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        ShizukuManager.init()
 
         setContent {
             FixoBootFlow(
@@ -37,9 +42,21 @@ class MainActivity : ComponentActivity() {
                     startActivity(intent)
                 },
                 onStartOverlay = {
-                    startForegroundService(Intent(this, OverlayService::class.java))
+                    val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                    startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURE)
                 }
             )
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_CAPTURE && resultCode == Activity.RESULT_OK && data != null) {
+            val svc = Intent(this, OverlayService::class.java).apply {
+                putExtra("resultCode", resultCode)
+                putExtra("data", data)
+            }
+            startForegroundService(svc)
         }
     }
 }
@@ -50,27 +67,22 @@ fun FixoBootFlow(
     onStartOverlay: () -> Unit
 ) {
     var stage by remember { mutableStateOf(0) }
-    var statusText by remember { mutableStateOf("PING SHIZUKU BINDER") }
+    var statusText by remember { mutableStateOf("REQUESTING ROOT PERMISSION...") }
 
     LaunchedEffect(Unit) {
-        while (!ShizukuManager.isBinderAlive()) {
-            statusText = "SHIZUKU NOT RUNNING — OPEN SHIZUKU APP"
+        withContext(Dispatchers.IO) { RootManager.init() }
+
+        while (!RootManager.isReady()) {
+            statusText = "ROOT DENIED — ALLOW IN KERNELSU"
             delay(1000)
+            withContext(Dispatchers.IO) { RootManager.init() }
         }
 
-        while (!ShizukuManager.isPermissionGranted()) {
-            statusText = "REQUESTING SHIZUKU PERMISSION"
-            ShizukuManager.requestPermission()
-            delay(1500)
-        }
-
-        val uid = ShizukuManager.getUid()
-        statusText = "SHELL UID: $uid"
-        delay(500)
-
+        statusText = "ROOT UID: ${RootManager.getUid()} (KERNELSU)"
+        delay(600)
         statusText = "LOADING AI MODEL..."
         delay(800)
-
+        statusText = "ENGINE READY"
         stage = 1
     }
 
@@ -102,7 +114,7 @@ fun FixoBootFlow(
                     modifier = Modifier.width(240.dp).height(54.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2D6F))
                 ) {
-                    Text("START OVERLAY", color = Color.White)
+                    Text("START AIMBOT", color = Color.White)
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
