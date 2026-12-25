@@ -24,7 +24,7 @@ object ShizukuInput {
 
     fun exec(cmd: String) {
         try {
-            Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null).waitFor()
+            Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd)).waitFor()
         } catch (_: Throwable) {}
     }
 }
