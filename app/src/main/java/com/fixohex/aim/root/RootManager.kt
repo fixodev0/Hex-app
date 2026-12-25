@@ -1,5 +1,7 @@
 package com.fixohex.aim.root
 
+import java.io.DataOutputStream
+
 object RootManager {
 
     @Volatile
@@ -10,7 +12,7 @@ object RootManager {
     fun init() {
         val out = exec("id")
         rootGranted = out.contains("uid=0")
-        if (rootGranted) uid = 0
+        uid = if (rootGranted) 0 else -1
     }
 
     fun isReady(): Boolean = rootGranted
@@ -19,15 +21,22 @@ object RootManager {
 
     fun exec(cmd: String): String {
         return try {
-            val process = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+            val process = Runtime.getRuntime().exec("su")
+            val os = DataOutputStream(process.outputStream)
+            os.writeBytes(cmd + "\n")
+            os.writeBytes("exit\n")
+            os.flush()
+
             val output = process.inputStream.bufferedReader().readText()
             val err = process.errorStream.bufferedReader().readText()
             process.waitFor()
-            if (output.contains("uid=0") || output.isNotEmpty()) {
+
+            val result = output.ifEmpty { err }
+            if (result.contains("uid=0")) {
                 rootGranted = true
                 uid = 0
             }
-            output.ifEmpty { err }
+            result
         } catch (e: Throwable) {
             rootGranted = false
             ""
