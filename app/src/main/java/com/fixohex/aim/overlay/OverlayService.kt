@@ -36,9 +36,14 @@ class OverlayService : Service() {
             startForeground(1, notif)
         }
 
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        overlayView = buildPanel()
-        windowManager.addView(overlayView, buildParams())
+        try {
+            windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            overlayView = buildPanel()
+            windowManager.addView(overlayView, buildParams())
+        } catch (t: Throwable) {
+            Toast.makeText(this, "Overlay error: ${t.message}", Toast.LENGTH_LONG).show()
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -51,24 +56,28 @@ class OverlayService : Service() {
         }
 
         if (resultCode == Activity.RESULT_OK && data != null && capture == null) {
-            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            val projection = mpm.getMediaProjection(resultCode, data)
-            val dm = resources.displayMetrics
+            try {
+                val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                val projection = mpm.getMediaProjection(resultCode, data)
+                val dm = resources.displayMetrics
 
-            detector = Detector(this).apply {
-                screenCenterX = dm.widthPixels / 2f
-                screenCenterY = dm.heightPixels / 2f
-            }
-            aimEngine = AimEngine(detector!!).apply { start() }
+                detector = Detector(this).apply {
+                    screenCenterX = dm.widthPixels / 2f
+                    screenCenterY = dm.heightPixels / 2f
+                }
+                aimEngine = AimEngine(detector!!).apply { start() }
 
-            capture = ScreenCapture(
-                this, projection,
-                dm.widthPixels, dm.heightPixels, dm.densityDpi
-            ) { bmp ->
-                val boxes = detector!!.detect(bmp)
-                aimEngine!!.updateDetections(boxes)
+                capture = ScreenCapture(
+                    this, projection,
+                    dm.widthPixels, dm.heightPixels, dm.densityDpi
+                ) { bmp ->
+                    val boxes = detector!!.detect(bmp)
+                    aimEngine!!.updateDetections(boxes)
+                }
+                capture?.start()
+            } catch (t: Throwable) {
+                Toast.makeText(this, "Capture error: ${t.message}", Toast.LENGTH_LONG).show()
             }
-            capture?.start()
         }
         return START_STICKY
     }
@@ -176,6 +185,8 @@ class OverlayService : Service() {
         aimEngine?.stop()
         capture?.stop()
         detector?.close()
-        if (::overlayView.isInitialized) windowManager.removeView(overlayView)
+        if (::overlayView.isInitialized) {
+            try { windowManager.removeView(overlayView) } catch (_: Throwable) {}
+        }
     }
 }
