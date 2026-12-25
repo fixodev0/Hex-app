@@ -1,17 +1,20 @@
 package com.fixohex.aim.overlay
 
-import android.app.Service
+import android.app.*
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
 import android.view.*
 import android.widget.*
+import androidx.core.app.NotificationCompat
 import com.fixohex.aim.aim.AimEngine
+import com.fixohex.aim.capture.ScreenCapture
 import com.fixohex.aim.detect.Detector
 import com.fixohex.aim.optimize.GameOptimizer
-import com.fixohex.aim.shizuku.ShizukuManager
+import com.fixohex.aim.root.RootManager
 
 class OverlayService : Service() {
 
@@ -19,14 +22,65 @@ class OverlayService : Service() {
     private lateinit var overlayView: View
     private var aimEngine: AimEngine? = null
     private var detector: Detector? = null
+    private var capture: ScreenCapture? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        startForeground(1, buildNotification())
 
-        val params = WindowManager.LayoutParams(
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        overlayView = buildPanel()
+        windowManager.addView(overlayView, buildParams())
+
+        if (!RootManager.isReady()) {
+            Toast.makeText(this, "Root not ready", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val resultCode = intent?.getIntExtra("resultCode", -1) ?: -1
+        val data = intent?.getParcelableExtra<Intent>("data")
+
+        if (resultCode == Activity.RESULT_OK && data != null && capture == null) {
+            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            val projection = mpm.getMediaProjection(resultCode, data)
+            val dm = resources.displayMetrics
+
+            detector = Detector(this).apply {
+                screenCenterX = dm.widthPixels / 2f
+                screenCenterY = dm.heightPixels / 2f
+            }
+            aimEngine = AimEngine(detector!!).apply { start() }
+
+            capture = ScreenCapture(
+                this, projection,
+                dm.widthPixels, dm.heightPixels, dm.densityDpi
+            ) { bmp ->
+                val boxes = detector!!.detect(bmp)
+                aimEngine!!.updateDetections(boxes)
+            }
+            capture?.start()
+        }
+        return START_STICKY
+    }
+
+    private fun buildNotification(): Notification {
+        val channelId = "fixohex"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = NotificationChannel(channelId, "FixoHex", NotificationManager.IMPORTANCE_LOW)
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
+        }
+        return NotificationCompat.Builder(this, channelId)
+            .setContentTitle("FixoHex")
+            .setContentText("Aim assist running")
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .build()
+    }
+
+    private fun buildParams(): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
@@ -36,14 +90,6 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         )
-
-        overlayView = buildPanel()
-        windowManager.addView(overlayView, params)
-
-        if (!ShizukuManager.isReady()) {
-            Toast.makeText(this, "Shizuku not ready", Toast.LENGTH_SHORT).show()
-        }
-    }
 
     private fun buildPanel(): View {
         val root = LinearLayout(this).apply {
@@ -81,9 +127,7 @@ class OverlayService : Service() {
         val fpsToggle = Switch(this).apply {
             text = "120 FPS Unlock"
             setTextColor(0xFFFFFFFF.toInt())
-            setOnCheckedChangeListener { _, checked ->
-                GameOptimizer.unlockFps(checked)
-            }
+            setOnCheckedChangeListener { _, checked -> GameOptimizer.unlockFps(checked) }
         }
 
         val optimizeBtn = Button(this).apply {
@@ -108,6 +152,7 @@ class OverlayService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         aimEngine?.stop()
+        capture?.stop()
         detector?.close()
         if (::overlayView.isInitialized) windowManager.removeView(overlayView)
     }
