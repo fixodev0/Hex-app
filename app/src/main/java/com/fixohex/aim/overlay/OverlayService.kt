@@ -16,6 +16,7 @@ import com.fixohex.aim.capture.ScreenCapture
 import com.fixohex.aim.detect.Detector
 import com.fixohex.aim.optimize.GameOptimizer
 import com.fixohex.aim.root.RootManager
+import java.util.concurrent.atomic.AtomicInteger
 
 class OverlayService : Service() {
 
@@ -24,6 +25,11 @@ class OverlayService : Service() {
     private var aimEngine: AimEngine? = null
     private var detector: Detector? = null
     private var capture: ScreenCapture? = null
+
+    private val frameCount = AtomicInteger(0)
+    private val detectCount = AtomicInteger(0)
+    private val aimCount = AtomicInteger(0)
+    private var debugText: TextView? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -71,8 +77,16 @@ class OverlayService : Service() {
                     this, projection,
                     dm.widthPixels, dm.heightPixels, dm.densityDpi
                 ) { bmp ->
-                    val boxes = detector!!.detect(bmp)
-                    aimEngine!!.updateDetections(boxes)
+                    frameCount.incrementAndGet()
+                    try {
+                        val boxes = detector!!.detect(bmp)
+                        if (boxes.isNotEmpty()) {
+                            detectCount.addAndGet(boxes.size)
+                        }
+                        aimEngine!!.updateDetections(boxes)
+                    } catch (t: Throwable) {
+                        // silently log
+                    }
                 }
                 capture?.start()
             } catch (t: Throwable) {
@@ -128,6 +142,22 @@ class OverlayService : Service() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
 
+        debugText = TextView(this).apply {
+            text = "frames: 0 · boxes: 0"
+            setTextColor(0xFF00F0FF.toInt())
+            textSize = 10f
+        }
+
+        // update debug text every 500ms
+        val handler = Handler(mainLooper)
+        val runnable = object : Runnable {
+            override fun run() {
+                debugText?.text = "f:${frameCount.get()} b:${detectCount.get()} a:${aimCount.get()}"
+                handler.postDelayed(this, 500)
+            }
+        }
+        handler.post(runnable)
+
         val ratioLabel = TextView(this).apply {
             text = "Head Ratio: 65%"
             setTextColor(0xFFFFFFFF.toInt())
@@ -171,6 +201,7 @@ class OverlayService : Service() {
         }
 
         root.addView(title)
+        root.addView(debugText)
         root.addView(ratioLabel)
         root.addView(ratioSlider)
         root.addView(fpsToggle)
