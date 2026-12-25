@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
 import android.view.*
 import android.widget.*
@@ -28,7 +29,6 @@ class OverlayService : Service() {
 
     private val frameCount = AtomicInteger(0)
     private val detectCount = AtomicInteger(0)
-    private val aimCount = AtomicInteger(0)
     private var debugText: TextView? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -85,7 +85,7 @@ class OverlayService : Service() {
                         }
                         aimEngine!!.updateDetections(boxes)
                     } catch (t: Throwable) {
-                        // silently log
+                        // swallow
                     }
                 }
                 capture?.start()
@@ -143,16 +143,15 @@ class OverlayService : Service() {
         }
 
         debugText = TextView(this).apply {
-            text = "frames: 0 · boxes: 0"
+            text = "f:0 b:0"
             setTextColor(0xFF00F0FF.toInt())
             textSize = 10f
         }
 
-        // update debug text every 500ms
         val handler = Handler(mainLooper)
         val runnable = object : Runnable {
             override fun run() {
-                debugText?.text = "f:${frameCount.get()} b:${detectCount.get()} a:${aimCount.get()}"
+                debugText?.text = "f:${frameCount.get()} b:${detectCount.get()}"
                 handler.postDelayed(this, 500)
             }
         }
