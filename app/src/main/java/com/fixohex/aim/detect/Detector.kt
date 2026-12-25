@@ -3,8 +3,11 @@ package com.fixohex.aim.detect
 import android.content.Context
 import android.graphics.Bitmap
 import org.tensorflow.lite.Interpreter
+import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.MappedByteBuffer
+import java.nio.channels.FileChannel
 
 class Detector(context: Context) {
 
@@ -19,8 +22,20 @@ class Detector(context: Context) {
         val options = Interpreter.Options().apply {
             setNumThreads(4)
         }
-        val model = context.assets.open("model.tflite").use { it.readBytes() }
-        interpreter = Interpreter(ByteBuffer.wrap(model), options)
+
+        // Assets වල තියෙන model.tflite එක MappedByteBuffer එකක් විදිහට load කරනවා
+        val model = loadModelFile(context, "model.tflite")
+        interpreter = Interpreter(model, options)
+    }
+
+    @Throws(Exception::class)
+    private fun loadModelFile(context: Context, modelPath: String): MappedByteBuffer {
+        val fileDescriptor = context.assets.openFd(modelPath)
+        val inputStream = FileInputStream(fileDescriptor.fileDescriptor)
+        val fileChannel = inputStream.channel
+        val startOffset = fileDescriptor.startOffset
+        val declaredLength = fileDescriptor.declaredLength
+        return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength)
     }
 
     fun detect(bitmap: Bitmap): List<Box> {
