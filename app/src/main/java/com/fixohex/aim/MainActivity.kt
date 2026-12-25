@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,8 +35,6 @@ import com.fixohex.aim.root.RootManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlin.math.cos
-import kotlin.math.sin
 
 class MainActivity : ComponentActivity() {
 
@@ -78,12 +77,14 @@ fun FixoApp(
     onRequestOverlayPermission: () -> Unit,
     onStartAimbot: () -> Unit
 ) {
-    var stage by remember { mutableStateOf(0) }
+    var stage by rememberSaveable { mutableStateOf(0) }
     var statusText by remember { mutableStateOf("REQUESTING ROOT...") }
     var logs by remember { mutableStateOf(listOf<String>()) }
     var progress by remember { mutableStateOf(0f) }
 
     LaunchedEffect(Unit) {
+        if (stage == 1 && RootManager.isReady()) return@LaunchedEffect
+
         logs = logs + "> su -c id"
         withContext(Dispatchers.IO) { RootManager.init() }
 
@@ -140,16 +141,10 @@ fun ParticleBackground() {
     )
     Canvas(modifier = Modifier.fillMaxSize()) {
         val cols = listOf(Color(0xFFFF2D6F), Color(0xFF7B2DFF), Color(0xFF00F0FF), Color(0xFF2DFF8A))
-        val count = 18
-        for (i in 0 until count) {
-            val x = (size.width * ((i * 37 + t * 100) % 100) / 100f)
-            val y = (size.height * ((i * 53 + t * 100) % 100) / 100f)
-            val c = cols[i % cols.size]
-            drawCircle(
-                color = c.copy(alpha = 0.6f),
-                radius = 3f,
-                center = Offset(x, y)
-            )
+        for (i in 0 until 18) {
+            val x = size.width * ((i * 37 + t * 100) % 100) / 100f
+            val y = size.height * ((i * 53 + t * 100) % 100) / 100f
+            drawCircle(color = cols[i % cols.size].copy(alpha = 0.6f), radius = 3f, center = Offset(x, y))
         }
     }
 }
@@ -196,22 +191,11 @@ fun BootScreen(statusText: String, logs: List<String>, progress: Float) {
         }
 
         Spacer(Modifier.height(12.dp))
-        Text(
-            text = "FIXOHEX",
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Black,
-            color = Color(0xFFFF2D6F),
-            fontFamily = FontFamily.SansSerif
-        )
-        Text(
-            text = "KERNELSU ROOT HANDSHAKE",
-            fontSize = 11.sp,
-            color = Color(0xFFFF6B9D),
-            letterSpacing = 2.sp
-        )
+        Text("FIXOHEX", fontSize = 34.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF2D6F))
+        Text("KERNELSU ROOT HANDSHAKE", fontSize = 11.sp, color = Color(0xFFFF6B9D), letterSpacing = 2.sp)
 
         Spacer(Modifier.height(18.dp))
-        Text(text = statusText, color = Color(0xFF9A9AB8), fontSize = 12.sp)
+        Text(statusText, color = Color(0xFF9A9AB8), fontSize = 12.sp)
 
         Spacer(Modifier.height(14.dp))
         Column(
@@ -223,7 +207,7 @@ fun BootScreen(statusText: String, logs: List<String>, progress: Float) {
                 .padding(10.dp)
         ) {
             logs.takeLast(4).forEach {
-                Text(text = it, color = Color(0xFF00F0FF), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                Text(it, color = Color(0xFF00F0FF), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
             }
         }
 
@@ -246,7 +230,7 @@ fun BootScreen(statusText: String, logs: List<String>, progress: Float) {
         Spacer(Modifier.height(10.dp))
         Box(
             modifier = Modifier
-                .size(14.dp * pulse)
+                .size((14 * pulse).dp)
                 .clip(CircleShape)
                 .background(Color(0xFF2DFF8A))
         )
@@ -256,18 +240,8 @@ fun BootScreen(statusText: String, logs: List<String>, progress: Float) {
 @Composable
 fun HomeScreen(onStartAimbot: () -> Unit, onAllowOverlay: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = "FIXOHEX",
-            fontSize = 46.sp,
-            fontWeight = FontWeight.Black,
-            color = Color(0xFFFF2D6F)
-        )
-        Text(
-            text = "NEURAL AIM · FPS UNLOCK · OPTIMIZER",
-            fontSize = 11.sp,
-            color = Color(0xFF9A9AB8),
-            letterSpacing = 2.sp
-        )
+        Text("FIXOHEX", fontSize = 46.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF2D6F))
+        Text("NEURAL AIM · FPS UNLOCK · OPTIMIZER", fontSize = 11.sp, color = Color(0xFF9A9AB8), letterSpacing = 2.sp)
         Spacer(Modifier.height(36.dp))
 
         Button(
