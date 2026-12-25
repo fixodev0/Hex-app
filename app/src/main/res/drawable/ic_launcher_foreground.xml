@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Glowing pink hex -->
+    <path
+        android:fillColor="#FF2D6F"
+        android:pathData="M54,24 L82,39 L82,69 L54,84 L26,69 L26,39 Z" />
+    <path
+        android:fillColor="#FF6B9D"
+        android:pathData="M54,32 L75,43 L75,65 L54,76 L33,65 L33,43 Z" />
+    <!-- FX letters -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,46 L54,46 L54,50 L44,50 L44,53 L52,53 L52,57 L44,57 L44,64 L40,64 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,46 L61,46 L64,52 L67,46 L72,46 L66,55 L72,64 L67,64 L64,58 L61,64 L56,64 L62,55 Z" />
+</vector>
