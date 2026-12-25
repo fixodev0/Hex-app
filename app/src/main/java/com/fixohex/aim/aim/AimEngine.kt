@@ -1,7 +1,7 @@
 package com.fixohex.aim.aim
 
 import com.fixohex.aim.detect.Detector
-import com.fixohex.aim.shizuku.ShizukuInput
+import com.fixohex.aim.root.RootInput
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -55,7 +55,7 @@ class AimEngine(
         val jx = stepX + Random.nextFloat() * 3f - 1.5f
         val jy = stepY + Random.nextFloat() * 3f - 1.5f
 
-        ShizukuInput.drag(jx, jy)
+        RootInput.drag(jx, jy)
     }
 
     fun stop() { running = false }
