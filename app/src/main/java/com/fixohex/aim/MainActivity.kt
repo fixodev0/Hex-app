@@ -4,8 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
@@ -46,15 +48,27 @@ class MainActivity : ComponentActivity() {
         setContent {
             FixoApp(
                 onRequestOverlayPermission = {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        android.net.Uri.parse("package:$packageName")
-                    )
-                    startActivity(intent)
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.parse("package:$packageName")
+                        )
+                        startActivity(intent)
+                    } catch (t: Throwable) {
+                        Toast.makeText(this, "Overlay settings error: ${t.message}", Toast.LENGTH_LONG).show()
+                    }
                 },
                 onStartAimbot = {
-                    val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                    startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURE)
+                    try {
+                        if (!Settings.canDrawOverlays(this)) {
+                            Toast.makeText(this, "Allow overlay permission first", Toast.LENGTH_LONG).show()
+                            return@FixoApp
+                        }
+                        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                        startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURE)
+                    } catch (t: Throwable) {
+                        Toast.makeText(this, "Start error: ${t.message}", Toast.LENGTH_LONG).show()
+                    }
                 }
             )
         }
@@ -62,12 +76,24 @@ class MainActivity : ComponentActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_CAPTURE && resultCode == Activity.RESULT_OK && data != null) {
-            val svc = Intent(this, OverlayService::class.java).apply {
-                putExtra("resultCode", resultCode)
-                putExtra("data", data)
+        if (requestCode == REQ_CAPTURE) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                try {
+                    val svc = Intent(this, OverlayService::class.java).apply {
+                        putExtra("resultCode", resultCode)
+                        putExtra("data", data)
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(svc)
+                    } else {
+                        startService(svc)
+                    }
+                } catch (t: Throwable) {
+                    Toast.makeText(this, "Service start error: ${t.message}", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                Toast.makeText(this, "Screen capture denied", Toast.LENGTH_SHORT).show()
             }
-            startForegroundService(svc)
         }
     }
 }
